@@ -23,10 +23,13 @@ const FIBERS = {
 // kw: sinonimi per la ricerca · def: dettagli già spuntati
 // tag: rovescio · bottoni · abbottona · zip · retina · piano · igiene · spugna · cede · attira · sport · lingerie · aparte · noAmm · chiudi · impermeabile · imbottito · visiera · coulisse · calzatura · camoscio · montone · pantofola · strutturato · velluto · ingombro · led · silicone · borsa_acqua
 const GARMENTS = {
-  tshirt:      { name: "T-shirt",                   e: "👕", fiber: "cotone",     w: 160,  tags: [], kw: "maglietta maglia maniche corte" },
+  tshirt:      { name: "T-shirt",                   e: "👕", fiber: "cotone",     w: 160,  tags: [], kw: "maglietta maglia maniche corte manica corta" },
+  maglia_ml:   { name: "Maglia a maniche lunghe",   e: "👕", fiber: "cotone",     w: 230,  tags: [], kw: "maglietta manica lunga longsleeve autunnale maglia leggera" },
+  dolcevita:   { name: "Dolcevita o lupetto",       e: "👕", fiber: "cotone",     w: 260,  tags: [], kw: "collo alto lupetto maglia aderente" },
+  body:        { name: "Body",                      e: "👚", fiber: "cotone",     w: 180,  tags: ["retina"], kw: "bodysuit maglia aderente clip" },
   camicia:     { name: "Camicia",                   e: "👔", fiber: "cotone",     w: 220,  tags: ["bottoni"], kw: "camicetta blusa" },
   top:         { name: "Top / camicetta",           e: "👚", fiber: "viscosa",    w: 150,  tags: [], kw: "blusa canotta elegante" },
-  maglione:    { name: "Maglione",                  e: "🧶", fiber: "lana",       w: 450,  tags: ["piano"], kw: "pullover dolcevita golf maglia" },
+  maglione:    { name: "Maglione",                  e: "🧶", fiber: "lana",       w: 450,  tags: ["piano"], kw: "pullover golf maglia lana" },
   cardigan:    { name: "Cardigan",                  e: "🧶", fiber: "lana",       w: 400,  tags: ["abbottona", "piano", "retina"], kw: "golfino giacchino maglia" },
   canotta:     { name: "Canotta / canottiera",      e: "👕", fiber: "cotone",     w: 100,  tags: [], kw: "canottiera smanicato" },
   felpa:       { name: "Felpa",                     e: "🧥", fiber: "misto",      w: 500,  tags: ["rovescio", "cede", "zip"], kw: "hoodie cappuccio" },
@@ -101,7 +104,7 @@ const GARMENTS = {
 
 // Gruppi del selettore "Che capo è?"
 const GARMENT_GROUPS = [
-  { name: "Sopra", ids: ["tshirt", "canotta", "camicia", "top", "maglione", "cardigan", "felpa", "vestito", "camice"] },
+  { name: "Sopra", ids: ["tshirt", "maglia_ml", "dolcevita", "body", "canotta", "camicia", "top", "maglione", "cardigan", "felpa", "vestito", "camice"] },
   { name: "Sotto", ids: ["jeans", "pantaloni", "tuta", "shorts", "gonna"] },
   { name: "Intimo e notte", ids: ["intimo", "reggiseno", "salvaslip", "assorbente", "calzini", "collant", "pigiama"] },
   { name: "Sport", ids: ["sportmaglia", "leggings", "topsport", "termica", "costume"] },
