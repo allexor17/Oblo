@@ -244,6 +244,9 @@ details.why .why-body { margin-top: 8px; display: flex; flex-direction: column; 
   padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; line-height: 1.2; text-align: center; min-height: 78px;
 }
 .garment .em { font-size: 26px; line-height: 1; }
+.gs-head { flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.gs-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.gs-empty { margin-top: 18px; }
 .garment[aria-pressed="true"] { border-color: var(--blu); background: var(--blu-soft); color: var(--blu); font-weight: 700; }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 10px; }
 .sw {

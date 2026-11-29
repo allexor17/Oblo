@@ -20,7 +20,7 @@ const HANDS = {
 const GUIDE_GROUPS = [
   { name: "Ammolli", ids: ["assorbenti", "ammollo_bianchi", "stinge_mano"] },
   { name: "A mano", ids: ["lana_mano", "seta_mano", "viscosa_mano", "delicati_mano"] },
-  { name: "Oggetti difficili", ids: ["scarpe_tela", "scarpe_pelle", "zaino"] },
+  { name: "Oggetti difficili", ids: ["scarpe_tela", "scarpe_pelle", "camoscio", "zaino"] },
   { name: "Senza lavare tutto", ids: ["smacchiare", "rinfrescare"] }
 ];
 
@@ -242,6 +242,34 @@ const GUIDES = {
     cards: ["restringimento", "lavare_meno"]
   },
 
+  camoscio: {
+    name: "Camoscio e stivali con il pelo", e: "👢",
+    sub: "Spazzola, gomma, aloni di sale e impermeabilizzante: la cura d'inverno",
+    method: "A secco, quasi senza acqua", time: "10–15 minuti, più l'asciugatura", water: "Nessuna, o un panno appena umido", skin: "no",
+    skinWhy: "Si lavora a secco; l'aceto diluito sugli aloni non irrita le mani.",
+    when: "Il camoscio non si lava: si spazzola. L'acqua serve solo in due casi, gli aloni del sale stradale e lo sporco diffuso sugli stivali con il pelo, e anche allora va stesa in modo uniforme su tutta la superficie.",
+    products: [
+      { ids: ["aceto"], note: "metà acqua e metà aceto, solo per gli aloni bianchi del sale" },
+      { ids: ["amido"], note: "sulle macchie d'unto fresche, per una notte" },
+      { ids: ["lana", "shampoo"], note: "una goccia, solo se gli stivali con il pelo sono sporchi ovunque" },
+      { ids: ["impermeabilizzante"], note: "a scarpe pulite e asciutte, prima della stagione e poi ogni qualche settimana" }
+    ],
+    tools: ["spazzola_camoscio", "spugna_cell"],
+    steps: [
+      { t: "Se sono bagnate, prima asciugale", d: "Carta di giornale appallottolata dentro, all'aria, lontano da termosifone e phon. Il camoscio bagnato non si spazzola: il pelo è molle e si spezza, e lo sporco umido si spalma. Se sono inzuppate, cambia la carta dopo qualche ora." },
+      { t: "Spazzola a secco", d: "Prima nel verso del pelo, per togliere polvere e fango secco; poi contropelo, per rialzare le fibre schiacciate. Movimenti brevi e leggeri." },
+      { t: "Gomma sui segni", d: "Gomma per camoscio, o una gomma bianca da cancellare, sulle zone lucide e sui segni: sfrega come su un foglio, poi spazzola via i residui." },
+      { t: "Aloni bianchi del sale", d: "Metà acqua e metà aceto bianco su un panno di cotone strizzato. Tampona l'alone e sfuma verso l'esterno, oltre il bordo, così l'umidità non lascia un nuovo contorno. Lascia asciugare all'aria e spazzola contropelo." },
+      { t: "Unto fresco", d: "Copri la macchia con amido di mais o talco, lascia agire una notte e spazzola via. La polvere assorbe l'olio per capillarità prima che penetri nel pelo." },
+      { t: "Stivali con il pelo sporchi ovunque", d: "Spugna appena umida su tutta la tomaia, in modo uniforme, con una goccia di detersivo per lana. Poi una seconda passata con acqua pulita, tamponando. Carta dentro e asciugatura lenta, anche un giorno o due; da asciutti, spazzola. Il pelo interno si rinfresca con bicarbonato lasciato una notte e poi scosso via." },
+      { t: "Proteggi", d: "Su scarpe pulite e asciutte, spray impermeabilizzante da 20–30 cm, all'aperto, in due mani leggere. Lascia asciugare qualche ora prima di uscire: l'acqua farà goccioline invece di entrare." }
+    ],
+    avoid: ["Lavatrice e ammollo: il camoscio si indurisce e il montone infeltrisce.", "Termosifone, phon e sole diretto per asciugarle.", "Creme per pelle liscia: impastano e appiattiscono il pelo.", "Spazzola dura sul camoscio bagnato.", "Bagnare solo la macchia: l'alone si sposta al bordo."],
+    eco: "Spazzola e gomma non consumano acqua né detersivo, e un paio di stivali curati dura molti inverni. Lo spray senza PFAS evita sostanze che nell'ambiente non si degradano.",
+    why: "Il camoscio è il lato interno della pelle, smerigliato: una selva di fibrille di collagene. Quando una zona bagnata asciuga, l'acqua evapora più in fretta ai bordi, e da dentro arriva altra acqua che trascina sali, tannini e sporco disciolti. Al bordo restano loro: è l'effetto tazzina di caffè, lo stesso anello che lascia il caffè asciugando su un tavolo. Per questo si bagna in modo uniforme e si sfuma oltre la macchia. Gli aloni bianchi d'inverno sono il sale sparso sulle strade: cloruri che, asciugando, cristallizzano in superficie e attirano umidità. L'acqua con un po' di aceto li ridiscioglie e il panno li porta via.",
+    cards: ["restringimento", "lavare_meno"]
+  },
+
   zaino: {
     name: "Zaini e borse di tessuto", e: "🎒",
     sub: "Spugna e spazzola a zone; lavatrice solo se l'etichetta lo permette",
@@ -316,7 +344,9 @@ function guideFor(it) {
   if (!G) return null;
   const tags = G.tags || [];
   if (tags.includes("lavabile")) return "assorbenti";
-  if (it.g === "scarpe") return it.fiber === "pelle" ? "scarpe_pelle" : "scarpe_tela";
+  if (tags.includes("camoscio")) return "camoscio";
+  if (tags.includes("strutturato") && !it.label) return null;
+  if (tags.includes("calzatura") || tags.includes("pantofola")) return it.fiber === "pelle" ? "scarpe_pelle" : "scarpe_tela";
   if (it.g === "zaino") return "zaino";
   if (it.fiber === "lana" || it.fiber === "cashmere") return "lana_mano";
   if (it.fiber === "seta") return "seta_mano";

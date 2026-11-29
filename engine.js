@@ -133,6 +133,7 @@ function colorOf(it) {
 }
 const colorGroup = it => colorOf(it).group;
 const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const cap0 = s => s.charAt(0).toUpperCase() + s.slice(1);
 const itemW = it => (GARMENTS[it.g]?.w || 200) * (it.qty || 1);
 
@@ -140,6 +141,7 @@ function itemMaxT(it) {
   let t = FIBERS[it.fiber] ? FIBERS[it.fiber].maxT : 40;
   if (it.flags.elastan) t = Math.min(t, 40);
   if (it.flags.stampa) t = Math.min(t, 40);
+  if (has(it, "silicone")) t = Math.min(t, 40);
   if (it.label && /^\d+$/.test(it.label)) t = Math.min(t, +it.label);
   if (it.label === "mano") t = Math.min(t, 30);
   return t;
@@ -163,14 +165,19 @@ function sortItem(it) {
   const delB = grp === "bianco" || grp === "chiaro" ? "delicati_chiari" : "delicati";
 
   if (it.label === "no") return out("nolav", "Sull'etichetta c'è la vaschetta barrata: niente acqua. Il tessuto, le imbottiture o le finiture non lo reggerebbero. Cerca il cerchio sull'etichetta: ti dice quale pulizia professionale chiedere in tintoria.");
-  if (it.fiber === "pelle" && it.g === "scarpe") return out("nolav", "Le scarpe di pelle non vanno in acqua: perderebbero gli oli che le tengono morbide e asciugando si crepano. Si puliscono a mano, con spazzola, panno appena umido e crema: trovi la guida nella Bacinella.", ["restringimento"]);
+  if (has(it, "camoscio")) return out("nolav", has(it, "montone")
+    ? `${gname}: fuori camoscio, dentro montone, cioè pelle con la sua lana. In lavatrice il camoscio prende aloni e si indurisce, la lana infeltrisce e le colle della suola cedono. Si curano a secco, con spazzola, gomma e un panno appena umido; se sono sporchi ovunque, si inumidisce tutta la superficie in modo uniforme e si lascia asciugare piano. La guida è nella Bacinella.`
+    : `${gname}: il camoscio è il lato interno della pelle, smerigliato fino a sollevare un pelo di fibre di collagene. L'acqua lo appiattisce e, evaporando, trascina sali e tannini verso il bordo della zona bagnata, dove lasciano un alone: lo stesso meccanismo dell'anello di una tazzina di caffè. Si pulisce a secco, con spazzola e gomma; gli aloni bianchi del sale stradale si sciolgono con acqua e aceto. La guida è nella Bacinella.`, ["restringimento"]);
+  if (it.fiber === "pelle" && has(it, "calzatura")) return out("nolav", "Le scarpe di pelle non vanno in acqua: perderebbero gli oli che le tengono morbide e asciugando si crepano. Si puliscono a mano, con spazzola, panno appena umido e crema: trovi la guida nella Bacinella.", ["restringimento"]);
   if (it.fiber === "pelle") return out("nolav", "La pelle in acqua perde gli oli che la tengono morbida: asciugando si irrigidisce, si crepa e si restringe. Va in una tintoria che tratta la pelle.");
+  if (has(it, "strutturato") && !it.label)
+    return out("nolav", `${gname}: dentro ha teletta, spalline e fodera, che tengono la forma e reagiscono all'acqua in modo diverso dal tessuto esterno. Lavato, il davanti si increspa e le spalle si deformano. Senza un'etichetta che permetta l'acqua, la strada sicura è la tintoria. Se sull'etichetta vedi la vaschetta, segnala nei dettagli del capo e Oblò ti dirà come lavarlo. Tra un lavaggio e l'altro bastano una spazzola per abiti e una notte all'aria.`);
 
   if (has(it, "visiera"))
     return out("mano", "La visiera ha un'anima di cartone o di plastica: in lavatrice si deforma o si spezza, e il cartone si sfalda. A mano, in acqua tiepida con un po' di detersivo e uno spazzolino morbido, senza piegare la visiera; poi ad asciugare calzato su un barattolo o una palla, che gli tiene la forma.", ["mano_o_lavatrice"]);
 
   if (it.fiber === "lana" || it.fiber === "cashmere")
-    return out("lana", `${gname} in ${fib}: è cheratina, la stessa proteina dei capelli. Con acqua calda e movimento le scaglie della fibra si agganciano tra loro e il capo infeltrisce, in modo irreversibile. Serve il programma lana: freddo, movimento minimo, detersivo senza enzimi.`);
+    return out("lana", `${gname}${norm(gname).includes(norm(fib).split(/[ /]/)[0]) ? "" : ` in ${fib}`}: è cheratina, la stessa proteina dei capelli. Con acqua calda e movimento le scaglie della fibra si agganciano tra loro e il capo infeltrisce, in modo irreversibile. Serve il programma lana: freddo, movimento minimo, detersivo senza enzimi.`);
 
   if (it.fiber === "seta")
     return out("mano", "La seta è fibroina, una proteina: la attaccano gli enzimi proteasi, i detersivi alcalini, il calore e lo sfregamento, e bagnata è più fragile. Lavaggio a mano o programma seta, a freddo.");
@@ -181,11 +188,17 @@ function sortItem(it) {
     return out("piumini", has(it, "imbottito")
       ? `${gname} in piuma: ha bisogno di spazio per gonfiarsi, di tanti risciacqui e di un'asciugatura lunga e completa. Controlla prima che entri nel cestello lasciando spazio: se è troppo grande, serve la lavatrice capiente di una lavanderia a gettoni.`
       : "La piuma ha bisogno di spazio per gonfiarsi, di tanti risciacqui e di un'asciugatura lunga: un piumino alla volta, con detersivo neutro e senza ammorbidente.");
+  if (has(it, "imbottito") && !["cuscino", "trapunta"].includes(it.g))
+    return out("piumini", `${gname} con imbottitura sintetica: l'ovatta di poliestere si comporta come la piuma, solo meno delicata. Ha bisogno di spazio per gonfiarsi, di risciacqui abbondanti, perché trattiene detersivo, e di un'asciugatura completa, se no resta umida dentro e fa odore. Zip chiuse, 30°C, detersivo liquido, niente ammorbidente, che incolla le fibre dell'imbottitura. Se l'etichetta lo permette, 20 minuti di asciugatrice a bassa temperatura con due palline la rigonfiano.`);
   if (has(it, "imbottito"))
     return out("piumini", `${gname} con imbottitura sintetica: come un piumino, ha bisogno di spazio per gonfiarsi e di tanti risciacqui, perché l'imbottitura trattiene acqua e detersivo. Meglio due cuscini insieme, che bilanciano la centrifuga. Se l'etichetta permette 60°C, ogni tanto usala: sopra i 55–60°C gli acari non sopravvivono. Il memory foam invece non va in acqua: si lava solo la fodera.`);
 
   if (it.g === "zaino")
     return out("pesante", "Lo zaino ha imbottiture, schienale e spesso un rivestimento impermeabile che in lavatrice si deformano e si sfaldano. Meglio a mano, a zone, con spugna e spazzolino: la guida è nella Bacinella. Solo se l'etichetta lo permette, in lavatrice da solo, in un sacco, a 30°C.", ["mano_o_lavatrice", "dose"]);
+  if (has(it, "pantofola"))
+    return out("pesante", `${gname}: se sono di stoffa o pile con la suola morbida, vanno in lavatrice da sole o con gli stracci, in un sacchetto, a 30°C, con un paio di asciugamani vecchi per attutire. Se la suola è rigida, in sughero o incollata, solo a mano: l'acqua scioglie le colle e il sughero si gonfia. Asciugale all'aria con carta dentro, mai sul termosifone.`, ["mano_o_lavatrice"]);
+  if (it.g === "doposci")
+    return out("pesante", `${gname}: tomaia in nylon, imbottitura spessa e suola incollata. In lavatrice l'imbottitura si inzuppa e ci mette giorni ad asciugare, e le colle soffrono. Meglio a mano: spazzola, acqua tiepida e sapone sulla tomaia, poi carta di giornale dentro e asciugatura lenta lontano dal termosifone. La guida è nella Bacinella.`, ["mano_o_lavatrice"]);
   if (has(it, "aparte"))
     return out("pesante", "Le scarpe sono pesanti e rigide: battono contro il cestello e strapazzano gli altri capi. In lavatrice vanno da sole, in un sacchetto, a 30°C, con un paio di asciugamani vecchi per attutire e senza lacci né solette. Più ecologico e più delicato: a mano con spazzola e poca acqua, guida nella Bacinella.", ["spugne", "mano_o_lavatrice"]);
   if (it.flags.pesante)
@@ -208,6 +221,8 @@ function sortItem(it) {
     return out("sport", "Il tessuto tecnico è oleofilo: trattiene il sebo, che a bassa temperatura resta e puzza. La sua trama porta via il sudore, e l'ammorbidente la otturerebbe. Lavaggio a 30–40°C, detersivo enzimatico, niente ammorbidente.");
   }
 
+  if (has(it, "velluto") && !["cotone", "denim", "misto"].includes(it.fiber))
+    return out(delB, `Il velluto è un tappeto di fili tagliati, tutti in piedi. Bagnato e strizzato, il pelo si schiaccia e prende segni lucidi che sembrano macchie, e i segni della centrifuga restano. Al rovescio, in retina, delicati a 30°C, centrifuga al minimo; poi stendilo appeso, senza strizzarlo, e il pelo si rialza col vapore, mai col ferro appoggiato.`, ["centrifuga"]);
   if (has(it, "lingerie"))
     return out(delB, `${gname}: ferretti, gancetti, pizzi ed elastici si deformano con il rotolamento e la centrifuga alta, e i gancetti aperti si agganciano agli altri capi. In retina, nel carico dei delicati.`);
   if (it.fiber === "lyocell")
@@ -259,7 +274,12 @@ function sortItem(it) {
 function itemNotes(it, basket) {
   const n = [];
   const G = GARMENTS[it.g];
-  if ((has(it, "rovescio") || colorGroup(it) === "scuro" || it.flags.stampa) && !has(it, "abbottona") && !has(it, "visiera")) n.push("Lavalo al rovescio.");
+  // fuori dalla lavatrice contano solo le macchie
+  if (basket === "nolav") {
+    if (it.flags.macchia && STAINS[it.flags.macchia]) n.push(`Ha una macchia di ${lc(STAINS[it.flags.macchia].name)}: dillo in tintoria, o trattala con la guida.`);
+    return n;
+  }
+  if ((has(it, "rovescio") || colorGroup(it) === "scuro" || it.flags.stampa) && !has(it, "abbottona") && !has(it, "visiera") && !has(it, "calzatura") && !has(it, "pantofola")) n.push("Lavalo al rovescio.");
   if (has(it, "bottoni")) n.push("Sbottonalo: le asole tirate in centrifuga si sfilacciano.");
   if (has(it, "abbottona")) n.push("Abbottonalo e rovescialo: aperto, il davanti si allunga e si aggroviglia con gli altri capi.");
   if (has(it, "piano")) n.push("Asciugalo in piano su un asciugamano: bagnata, la maglia si allunga sotto il proprio peso.");
@@ -267,6 +287,11 @@ function itemNotes(it, basket) {
   if (has(it, "impermeabile")) n.push("Niente ammorbidente né asciugatrice calda: tolgono l'idrorepellenza.");
   if (has(it, "zip")) n.push("Chiudi la zip: aperta graffia gli altri capi.");
   if (has(it, "chiudi")) n.push("Chiudilo, così i capi piccoli non ci finiscono dentro.");
+  if (has(it, "ingombro")) n.push("È voluminosa: deve potersi muovere nel cestello. Se occupa più di tre quarti del cestello, lavala da sola; se non entra comoda, meglio la lavatrice grande di una lavanderia a gettoni.");
+  if (has(it, "led")) n.push("Se ha lucine LED, togli il pacco batterie. Se il circuito non si stacca, si lava solo a mano, senza immergere la parte elettrica.");
+  if (has(it, "silicone")) n.push("I puntini antiscivolo sono silicone: al massimo 40°C e niente asciugatrice, perché il calore li fa staccare.");
+  if (has(it, "borsa_acqua")) n.push("Togli la borsa dell'acqua calda dalla fodera: la gomma si lava a parte, con acqua e sapone.");
+  if (it.g === "coste") n.push("Il velluto a coste si schiaccia: stendilo senza strizzarlo e, da umido, lisciane il pelo con la mano nel verso delle coste.");
   if (has(it, "coulisse")) n.push("Annoda insieme le estremità del cordino: in centrifuga può sfilarsi dalla guaina o avvolgersi agli altri capi.");
   if (has(it, "lavabile")) {
     n.push("Prima del cesto: risciacquo in acqua fredda finché l'acqua esce quasi limpida.");

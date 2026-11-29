@@ -171,7 +171,7 @@ function basketCard(k, its) {
     ${warns.length ? `<div class="warns">${warns.map(w => `<div class="note warn">${w}</div>`).join("")}</div>` : ""}
     <div class="basket-foot">${k !== "nolav"
       ? `<button class="btn sm" type="button" data-act="wash" data-b="${k}">Lava questa cesta</button>`
-      : `<span class="small muted">Cerca il cerchio sull'etichetta: ti dice quale pulizia chiedere in tintoria.</span>`}</div>
+      : `<span class="small muted">${its.some(guideFor) ? "Pelle e camoscio si curano a casa, a secco: tocca il capo per la guida. Per gli altri, c" : "C"}erca il cerchio sull'etichetta: ti dice quale pulizia chiedere in tintoria.</span>`}</div>
   </article>`;
 }
 function itemChip(it) {
@@ -225,7 +225,9 @@ function planHTML(map) {
       <button class="btn sm" type="button" data-act="plan-open" data-i="${i}">Apri in lavatrice</button></div></li>`;
   }).join("")}</ol>`;
   for (const g of P.hand) h += handHTML(g, map);
-  if (P.nolav.length) h += `<p class="small" style="margin-top:12px"><b>In tintoria:</b> ${names(P.nolav, 5)}.</p>`;
+  const home = P.nolav.filter(guideFor), dry = P.nolav.filter(it => !guideFor(it));
+  if (home.length) h += `<p class="small" style="margin-top:12px"><b>A casa, senza lavatrice:</b> ${names(home, 5)}.</p>${guideChips(home, "")}`;
+  if (dry.length) h += `<p class="small" style="margin-top:12px"><b>In tintoria:</b> ${names(dry, 5)}.</p>`;
   return h + `</section>`;
 }
 function handHTML(g, map) {
@@ -277,11 +279,18 @@ function openAdd(id) {
 const LABEL_OPTS = [[null, "Non so"], ["30", "30°"], ["40", "40°"], ["60", "60°"], ["95", "95°"], ["mano", "A mano"], ["no", "Non lavare"]];
 function renderAdd(keep = true) {
   const G = D.g && GARMENTS[D.g];
-  let h = sheetHead(D.id ? "Modifica capo" : "Che capo è?");
+  let h = "";
   if (D.pickG || !G) {
-    h += GARMENT_GROUPS.map(gr => `<div class="group"><h4>${gr.name}</h4><div class="garment-grid">${gr.ids.map(k => { const g = GARMENTS[k];
-      return `<button class="garment" type="button" data-act="d-g" data-v="${k}" aria-pressed="${D.g === k}"><span class="em" aria-hidden="true">${g.e}</span>${g.name}</button>`; }).join("")}</div></div>`).join("");
+    const btn = k => { const g = GARMENTS[k];
+      return `<button class="garment" type="button" data-act="d-g" data-v="${k}" data-q="${garmentQ(k)}" aria-pressed="${D.g === k}"><span class="em" aria-hidden="true">${g.e}</span>${g.name}</button>`; };
+    const recent = (S.recentG || []).filter(k => GARMENTS[k]).slice(0, 6);
+    h += `<div class="sheet-head gs-head"><div class="gs-top"><h2 id="sheetTitle">${D.id ? "Modifica capo" : "Che capo è?"}</h2><button class="xbtn" type="button" data-act="close" aria-label="Chiudi">×</button></div>
+      <input class="search" id="garmentSearch" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Cerca: coperta, camoscio, collant…" aria-label="Cerca un capo"></div>`;
+    if (recent.length) h += `<div class="group" id="recentG"><h4>Usati di recente</h4><div class="garment-grid">${recent.map(btn).join("")}</div></div>`;
+    h += GARMENT_GROUPS.map(gr => `<div class="group gs-group"><h4>${gr.name}</h4><div class="garment-grid">${gr.ids.map(btn).join("")}</div></div>`).join("");
+    h += `<p class="small muted gs-empty" id="garmentEmpty" hidden>Nessun capo con questo nome. Prova con un sinonimo, oppure scegli il capo più simile: conta soprattutto il tessuto, che puoi cambiare subito dopo.</p>`;
   } else {
+    h += sheetHead(D.id ? "Modifica capo" : "Che capo è?");
     h += `<div class="group row"><span class="chip" aria-pressed="true"><span class="em" aria-hidden="true">${G.e}</span>${G.name}</span><button class="btn plain sm" type="button" data-act="d-regarment">Cambia</button></div>`;
   }
   if (G) {
@@ -308,6 +317,25 @@ function renderAdd(keep = true) {
   h += `<div class="sheet-foot"><button class="btn wide" type="button" data-act="d-save" ${ready ? "" : "disabled"}>${D.id ? "Salva le modifiche" : !G ? "Scegli il capo" : !D.color ? "Scegli il colore" : "Metti nel cesto"}</button></div>`;
   openSheet(h, keep);
   if (PHOTO && G) { const pp = $("#photoPick"); if (pp) { pp.hidden = false; drawPhoto(PHOTO_MARK); } }
+}
+// Ricerca dei capi: nome e sinonimi, senza accenti; "coperte" trova anche "coperta"
+const garmentQ = k => norm(`${GARMENTS[k].name} ${GARMENTS[k].kw || ""}`).replace(/"/g, "");
+function filterGarments(q) {
+  const words = norm(q).trim().split(/[\s,/]+/).filter(Boolean).map(w => w.length >= 5 ? w.slice(0, -1) : w);
+  let any = false;
+  document.querySelectorAll("#sheet .gs-group").forEach(gr => {
+    let vis = 0;
+    gr.querySelectorAll(".garment").forEach(b => {
+      const ok = words.every(w => b.dataset.q.includes(w));
+      b.hidden = !ok; if (ok) vis++;
+    });
+    gr.hidden = !vis; if (vis) any = true;
+  });
+  const rec = $("#recentG"); if (rec) rec.hidden = words.length > 0;
+  const e = $("#garmentEmpty"); if (e) e.hidden = any;
+}
+function rememberGarment(g) {
+  S.recentG = [g, ...(S.recentG || []).filter(k => k !== g)].slice(0, 8);
 }
 // Colore esatto: tavolozza nativa o lettura da una foto
 const GROUP_PLURAL = { bianco: "bianchi", chiaro: "chiari", colorato: "colorati", scuro: "scuri" };
@@ -379,6 +407,7 @@ function saveDraft() {
     return;
   }
   it.id = uid();
+  rememberGarment(it.g);
   if (S.settings.quiz) { openQuiz(it); return; }
   S.items.push(it); save(); closeSheet(); render();
   const r = sortItem(it);
@@ -1121,7 +1150,7 @@ document.addEventListener("click", e => {
     case "timer-stop": delete S.timers[id]; save(); if (!$("#sheetWrap").hidden && GUIDE === id) openGuide(id, true); if (VIEW === "mano") render(); break;
     case "hand-done": { const n = removeBaskets(a.dataset.keys.split(",")); save(); render(); toast(`Lavati a mano ${n} ${n === 1 ? "capo" : "capi"}. In piano all'ombra.`); break; }
     // bozza
-    case "d-g": D.g = a.dataset.v; D.fiber = GARMENTS[D.g].fiber; D.pickG = false; D.flags.elastan = ["leggings", "sportmaglia", "costume", "topsport", "termica"].includes(D.g); if (GARMENTS[D.g].stain && !D.id) D.flags.macchia = GARMENTS[D.g].stain; renderAdd(false); break;
+    case "d-g": D.g = a.dataset.v; D.fiber = GARMENTS[D.g].fiber; D.pickG = false; D.flags.elastan = ["leggings", "sportmaglia", "costume", "topsport", "termica"].includes(D.g) || !!GARMENTS[D.g].def?.elastan; D.flags.decorazioni = !!GARMENTS[D.g].def?.decorazioni; if (GARMENTS[D.g].stain && !D.id) D.flags.macchia = GARMENTS[D.g].stain; renderAdd(false); break;
     case "d-regarment": D.pickG = true; renderAdd(false); break;
     case "d-color": D.color = a.dataset.v; delete D.hex; renderAdd(); break;
     case "d-fiber": D.fiber = a.dataset.v; renderAdd(); break;
@@ -1223,7 +1252,7 @@ document.addEventListener("change", e => {
   if (inp === "price") { const v = parseFloat(String(el.value).replace(",", ".")); if (!isNaN(v)) S.settings.price = Math.max(0, Math.min(2, v)); save(); return; }
   if (inp === "dose") { const v = parseFloat(String(el.value).replace(",", ".")); S.pantry[el.dataset.id] = { ...(S.pantry[el.dataset.id] || {}), dose: isNaN(v) ? "" : v }; save(); return; }
 });
-document.addEventListener("input", e => { if (e.target.id === "fiberSearch") { filterFibers(e.target.value); return; } if (e.target.id === "pickColor") { setCustomColor(e.target.value); return; } if (e.target.dataset.calc) updateCalc(); });
+document.addEventListener("input", e => { if (e.target.id === "fiberSearch") { filterFibers(e.target.value); return; } if (e.target.id === "garmentSearch") { filterGarments(e.target.value); return; } if (e.target.id === "pickColor") { setCustomColor(e.target.value); return; } if (e.target.dataset.calc) updateCalc(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetWrap").hidden) closeSheet(); });
 
 // ───────────────────────────── AVVIO ─────────────────────────────
