@@ -620,3 +620,10 @@ input[type="range"] { width: 100%; accent-color: var(--blu); height: 28px; }
 @media (max-width: 360px) { .fv-item summary { grid-template-columns: auto 1fr; } .eco-pill { grid-column: 2; justify-self: start; } }
 
 .prod-opt { margin-top: 8px; }
+
+/* Igiene: routine o potenziata */
+.plan .hyg { margin: 14px 0 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.plan .hyg-label { font-weight: 700; font-size: 14px; margin: 0 0 6px; }
+.seg.seg2 { grid-template-columns: repeat(2, 1fr); box-shadow: none; background: var(--bg); }
+.seg.seg2 button { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.15; padding: 8px 4px; }
+.seg.seg2 button small { font-weight: 400; font-size: 12px; opacity: .85; }

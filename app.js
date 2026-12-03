@@ -6,7 +6,7 @@
 const KEY = "oblo.v1";
 const DEF = {
   items: [], pantry: {}, seen: {}, load: [],
-  settings: { cap: 7, hard: "media", fh: "", tin: 15, price: 0.3, eco: true, quiz: false, planMode: "min", dial: "mio", spins: [600, 900, 1200, 1400], express: true },
+  settings: { cap: 7, hard: "media", fh: "", tin: 15, price: 0.3, eco: true, quiz: false, planMode: "min", hyg: "routine", dial: "mio", spins: [600, 900, 1200, 1400], express: true },
   stats: { washes: 0, qOk: 0, qTot: 0 },
   labTab: "box", labCat: "tutti",
   timers: {}
@@ -86,6 +86,7 @@ function go(v) {
   window.scrollTo(0, 0);
 }
 function render() {
+  HYG.strong = S.settings.hyg === "forte";
   const seen = CARDS.filter(c => S.seen[c.id]).length;
   $("#scoreBtn").innerHTML = `<span aria-hidden="true">🔬</span><b>${seen}</b> / ${CARDS.length} box`;
   if (VIEW === "cesto") renderCesto();
@@ -209,6 +210,13 @@ function planHTML(map) {
   let h = `<section class="panel plan">
     <div class="plan-head"><div><h3>Il piano</h3><p class="small muted">Le ceste riunite nel minor numero di lavatrici, con i compromessi che accetti.</p></div>
       <div class="plan-n"><b>${P.count}</b><span>${word(P.count)}</span></div></div>
+    <div class="hyg"><p class="hyg-label">Igiene</p><div class="seg seg2" role="group" aria-label="Quanto igienizzare">
+      <button type="button" data-act="hyg" data-v="routine" aria-pressed="${S.settings.hyg !== "forte"}">Routine<small>temperature normali</small></button>
+      <button type="button" data-act="hyg" data-v="forte" aria-pressed="${S.settings.hyg === "forte"}">Potenziata<small>biancheria a 60°C</small></button></div>
+      <p class="small muted">${S.settings.hyg === "forte"
+        ? "Per le settimane con raffreddore o infezioni in casa, capi molto usati o lavatrice rimandata a lungo. Asciugamani, lenzuola, pigiami, intimo e panni della cucina vanno a 60°C quando fibra ed etichetta lo consentono, con il programma Cotone e mai separati in carichi più freddi. I vestiti restano a temperature normali."
+        : "Per le settimane normali: biancheria e asciugamani a 40–60°C, con qualche compromesso per fare meno lavatrici. Se qualcuno in casa sta male, passa a Potenziata."}
+        <button class="btn plain sm" type="button" data-act="card" data-id="sessanta" style="padding:0;min-height:0">Quando serve il 60</button></p></div>
     <div class="seg seg3" role="group" aria-label="Quanto compromesso accetti">${modes.map(m => `<button type="button" data-act="planmode" data-v="${m}" aria-pressed="${P.mode === m}">${PLAN_MODES[m].name}<small>${plans[m].count} ${word(plans[m].count)}</small></button>`).join("")}</div>
     <p class="small muted">${PLAN_MODES[P.mode].text}${saved > 0 ? ` Rispetto alla massima cura risparmi ${saved} ${word(saved)}: circa ${saved * 45} litri d'acqua e ${fmt1(saved * 0.6)} kWh, valori indicativi.` : ""} <button class="btn plain sm" type="button" data-act="card" data-id="compromesso" style="padding:0;min-height:0">Come ragiona il piano</button></p>`;
   if (P.loads.length) h += `<ol class="loads">${P.loads.map((g, i) => {
@@ -462,6 +470,8 @@ function wrongHint(b, it) {
     sport: "Questa cesta è per i tessuti tecnici, che non vogliono ammorbidente.",
     lana: "Questa cesta è per lana e cashmere, fibre di cheratina.",
     spugna_chiara: "Questa cesta è per la spugna chiara da lavare a 60°C.",
+    igiene_chiari: "Questa cesta c'è solo nelle settimane di igiene potenziata: biancheria chiara da lavare a 60°C.",
+    igiene_col: "Questa cesta c'è solo nelle settimane di igiene potenziata: biancheria colorata da lavare a 60°C.",
     pesante: "Questa cesta è per fango, grasso, peli e scarpe.",
     mano: "Questa cesta è per seta e capi da lavare a mano.",
     piumini: "Questa cesta è per i capi imbottiti di piuma."
@@ -1132,6 +1142,7 @@ document.addEventListener("click", e => {
     case "clear": if (confirm("Svuotare il cesto?")) { S.items = []; S.load = []; save(); render(); } break;
     case "wash": S.load = [a.dataset.b]; save(); go("lavatrice"); break;
     case "planmode": S.settings.planMode = a.dataset.v; S.load = []; save(); render(); break;
+    case "hyg": S.settings.hyg = a.dataset.v; S.load = []; save(); render(); break;
     case "plan-open": case "plan-pick": {
       const P = planLoads(classify(), S.settings, S.settings.planMode || "min");
       const g = P.loads[+a.dataset.i]; if (!g) break;

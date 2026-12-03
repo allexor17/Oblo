@@ -73,6 +73,8 @@ const BASKET_CARDS = {
   scuri: ["neri_grigi", "rovescio"],
   spugna_chiara: ["ammorbidente", "rigido", "sessanta", "pelucchi"],
   spugna_col: ["ammorbidente", "rigido", "sessanta", "pelucchi"],
+  igiene_chiari: ["sessanta", "rigido"],
+  igiene_col: ["sessanta", "rigido"],
   sport: ["sport_odori", "microplastiche"],
   delicati: ["viscosa", "centrifuga"],
   delicati_chiari: ["viscosa", "centrifuga", "neri_grigi"],
@@ -85,6 +87,11 @@ const BASKET_CARDS = {
 };
 
 const has = (it, tag) => (GARMENTS[it.g]?.tags || []).includes(tag);
+// Igiene: "routine" o "potenziata". La sceglie chi lava, settimana per settimana; l'app la imposta prima di smistare.
+const HYG = { strong: false };
+// capi che in una settimana di igiene potenziata vogliono i 60°C, oltre a quelli già marcati "igiene"
+const HYG_EXTRA = ["pigiama", "pigiama_pile", "microfibra", "body"];
+const needsHyg = it => has(it, "igiene") || (HYG.strong && HYG_EXTRA.includes(it.g));
 
 // ───────────────────────────── COLORE ESATTO ─────────────────────────────
 // Dal codice esadecimale allo spazio CIELAB, costruito sulla percezione umana:
@@ -250,6 +257,10 @@ function sortItem(it) {
     return out(b, `${gname} in ${fib}: prima un risciacquo in acqua fredda per togliere ${what}. Poi, pulito, va con l'intimo nella cesta ${BASKETS[b].name.toLowerCase()}, a ${temp}: prima si toglie a freddo, poi si igienizza a caldo. Niente ammorbidente, che con il suo film idrofobo ridurrebbe l'assorbenza.`, ["lavabili", "sangue", "ammorbidente"]);
   }
 
+  if (HYG.strong && needsHyg(it) && itemMaxT(it) >= 60 && grp !== "bianco" && it.fiber !== "denim") {
+    const b = grp === "chiaro" ? "igiene_chiari" : "igiene_col";
+    return out(b, `Settimana di igiene potenziata: ${lc(gname)} sta a contatto con la pelle per ore, o con lo sporco di casa, e il ${fib} regge i 60°C. Per questo esce dalla cesta dei ${grp === "chiaro" ? "chiari" : grp === "scuro" ? "scuri" : "colorati"} e va con la biancheria da igienizzare, a 60°C con il programma Cotone.${grp === "scuro" ? " I colori scuri a 60°C sbiadiscono un po' prima: lavalo al rovescio, ed è un prezzo che vale la pena pagare solo nelle settimane in cui serve davvero." : ""} ${grp === "chiaro" ? "Detersivo per colorati, perché gli sbiancanti ottici della polvere cambierebbero il pastello." : "Prima controlla l'etichetta: se dice 40°C, il capo torna nei colorati e l'igiene la fa l'ossigeno attivo."}`, ["sessanta"]);
+  }
   const cellul = ["cotone", "lino", "misto", "denim"].includes(it.fiber);
   if (grp === "bianco") {
     const extra = it.g === "camice" ? " Per una divisa da reparto è proprio quello che serve: 60°C se l'etichetta lo consente." : "";
@@ -333,8 +344,8 @@ function quizOptions(it, correct) {
 // Il livello di una coppia è il peggiore dei due.
 const LEVELS = { ok: 0, lieve: 1, forte: 3, no: 99 };
 const LEVEL_NAME = { ok: "va bene", lieve: "piccolo compromesso", forte: "compromesso forte", no: "da evitare" };
-const FABRIC = { bianchi: "cot", chiari: "cot", colorati: "cot", scuri: "cot", stinge: "cot", spugna_chiara: "spu", spugna_col: "spu", sport: "sin", delicati: "del", delicati_chiari: "del", lana: "lan", mano: "lan", piumini: "piu", pesante: "pes", nolav: "nol" };
-const DEFAULT_TONE = { bianchi: "W", chiari: "L", colorati: "C", scuri: "D", spugna_chiara: "W", spugna_col: "C", stinge: "C", sport: "C", delicati: "C", delicati_chiari: "L", lana: "C", mano: "L", piumini: "D", pesante: "C", nolav: "C" };
+const FABRIC = { bianchi: "cot", chiari: "cot", colorati: "cot", scuri: "cot", stinge: "cot", igiene_chiari: "cot", igiene_col: "cot", spugna_chiara: "spu", spugna_col: "spu", sport: "sin", delicati: "del", delicati_chiari: "del", lana: "lan", mano: "lan", piumini: "piu", pesante: "pes", nolav: "nol" };
+const DEFAULT_TONE = { bianchi: "W", chiari: "L", colorati: "C", scuri: "D", igiene_chiari: "L", igiene_col: "C", spugna_chiara: "W", spugna_col: "C", stinge: "C", sport: "C", delicati: "C", delicati_chiari: "L", lana: "C", mano: "L", piumini: "D", pesante: "C", nolav: "C" };
 const TONE_RANK = { W: 0, L: 1, C: 2, D: 3 };
 function basketTone(k, its) {
   if (!its || !its.length) return DEFAULT_TONE[k] || "C";
@@ -438,7 +449,18 @@ function compatPair(a, b, map) {
   const fab = fabricPair(FABRIC[a], FABRIC[b]);
   // terza dimensione: chi ha bisogno dei 60°C per l'igiene li perde?
   let heat = ["ok", ""];
-  if (map && map[a] && map[b] && fab[0] !== "no") {
+  if (HYG.strong && map && map[a] && map[b] && fab[0] !== "no") {
+    // igiene potenziata: chi ha bisogno dei 60°C non scende mai a una temperatura più bassa
+    const ra = recTemp(a, map[a]), rb = recTemp(b, map[b]);
+    const ha = map[a].some(needsHyg), hb = map[b].some(needsHyg);
+    const hot = ha && ra > rb ? a : hb && rb > ra ? b : null;
+    const lightA = TONE_RANK[ta] <= 1, lightB = TONE_RANK[tb] <= 1;
+    if ((ha && ra >= 60 || hb && rb >= 60) && lightA !== lightB)
+      heat = ["no", "Settimana di igiene potenziata: capi chiari e colorati insieme si lavano a 30°C perché il colore non migri, e a 30°C l'igiene la fa solo il detersivo. La biancheria da igienizzare resta con capi di tono simile, a 60°C."];
+    else if (hot) heat = Math.max(ra, rb) >= 60
+      ? ["no", `Settimana di igiene potenziata: la cesta «${BASKETS[hot].name}» va a 60°C, e insieme all'altra si scenderebbe a ${Math.min(ra, rb)}°C. Si lava da sola, o con altre ceste che reggono i 60°C.`]
+      : ["lieve", `La cesta «${BASKETS[hot].name}» vorrebbe ${Math.max(ra, rb)}°C per l'igiene: insieme si scende a ${Math.min(ra, rb)}°C.`];
+  } else if (map && map[a] && map[b] && fab[0] !== "no") {
     const ta60 = recTemp(a, map[a]) >= 60, tb60 = recTemp(b, map[b]) >= 60;
     if (ta60 !== tb60) {
       const hot = ta60 ? a : b;
@@ -562,6 +584,11 @@ function recTemp(k, its) {
   const b = BASKETS[k];
   let t = b.temp;
   if (b.tempIg && its.some(it => has(it, "igiene"))) t = b.tempIg;
+  if (HYG.strong && its.some(needsHyg)) {
+    // i capi che reggono i 60°C sono già stati spostati nelle ceste di igiene: qui restano quelli che non li reggono
+    if (["bianchi", "spugna_chiara", "spugna_col", "igiene_chiari", "igiene_col"].includes(k)) t = Math.max(t, 60);
+    else if (["chiari", "colorati", "scuri", "sport", "pesante"].includes(k)) t = Math.max(t, 40);
+  }
   if (k === "bianchi" && its.some(it => it.flags.sporco === "molto")) t = 60;
   return t;
 }
@@ -588,8 +615,9 @@ function buildRecipe(items, keys, pantry, settings) {
   // sporco del carico
   const soil = items.some(it => it.flags.sporco === "molto") ? "molto" : items.every(it => it.flags.sporco === "poco") ? "poco" : "normale";
   R.soil = soil;
-  const igiene = items.filter(it => has(it, "igiene"));
+  const igiene = items.filter(needsHyg);
   R.igiene = igiene.length > 0;
+  R.hygStrong = HYG.strong && R.igiene;
 
   // temperatura
   const byKey = k => items.filter(it => it._b === k);
@@ -601,7 +629,7 @@ function buildRecipe(items, keys, pantry, settings) {
     const lim = items.filter(it => itemMaxT(it) === maxT).map(it => lc(GARMENTS[it.g].name));
     tempReasons.push(`Scende a ${snapDown(maxT, TEMP_STEPS)}°C perché ${[...new Set(lim)].slice(0, 3).join(", ")} non regge di più (fibra o etichetta).`);
   }
-  if (soil === "molto" && ["chiari", "colorati", "pesante", "spugna_col", "scuri"].includes(gov)) {
+  if (soil === "molto" && ["chiari", "colorati", "pesante", "spugna_col", "scuri", "igiene_col", "igiene_chiari"].includes(gov)) {
     const up = TEMP_STEPS.find(s => s > T);
     if (up && up <= maxT && up <= 60) { T = up; tempReasons.push("Alzata di un gradino perché lo sporco è pesante: il calore aiuta tensioattivi e grassi."); }
   }
@@ -610,7 +638,13 @@ function buildRecipe(items, keys, pantry, settings) {
   if (R.mixedTones && T > 30) { T = 30; tempReasons.push("Scende a 30°C perché nel carico ci sono capi bianchi o chiari insieme a capi colorati o scuri: a freddo il colorante diffonde poco fuori dalla fibra, e l'acchiappacolore cattura quello che si stacca."); }
   T = snapDown(T, TEMP_STEPS);
   R.T = T;
-  if (R.igiene && T < 60 && keys.length > 1) {
+  if (R.hygStrong && T < 60) {
+    const ig = [...new Set(igiene.map(it => lc(GARMENTS[it.g].name)))].slice(0, 3).join(", ");
+    const low = igiene.filter(it => itemMaxT(it) < 60);
+    tempReasons.push(low.length === igiene.length
+      ? `Igiene potenziata, ma ${ig} non regge i 60°C (fibra, colore o etichetta). L'igiene la fanno allora tempo e chimica: programma lungo, ossigeno attivo se i colori lo reggono, e asciugatura completa e rapida.`
+      : `Igiene potenziata: ${ig} vorrebbe 60°C, ma in questo carico si scende a ${T}°C. Se in casa c'è un'infezione, lava la biancheria da sola a 60°C.`);
+  } else if (R.igiene && T < 60 && keys.length > 1) {
     const ig = [...new Set(igiene.map(it => lc(GARMENTS[it.g].name)))].slice(0, 3).join(", ");
     tempReasons.push(`Compromesso: ${ig} lavati a ${T}°C invece di 60°C. Per l'uso quotidiano detersivo e risciacqui bastano; se in casa qualcuno ha un'infezione, lavali a parte a 60°C.`);
   }
@@ -624,6 +658,8 @@ function buildRecipe(items, keys, pantry, settings) {
     colorati: T >= 40 ? "40°C perché ci sono capi da igienizzare; con colori solidi va bene, ma aspettati un po' più di sbiadimento." : "30°C: la diffusione del colorante fuori dalla fibra è lenta, e i detersivi moderni lavorano già bene.",
     scuri: "30°C: i coloranti scuri sono concentrati, e il freddo ne limita la migrazione.",
     spugna_chiara: "60°C: asciugamani e strofinacci raccolgono batteri e funghi della pelle e della cucina.",
+    igiene_chiari: T >= 60 ? "60°C per l'igiene: a questa temperatura detersivo e calore insieme abbattono batteri, funghi e la maggior parte dei virus. I pastelli in cotone di solito la reggono." : "Si scende sotto i 60°C per proteggere fibra o colore: l'ossigeno attivo compensa una parte dei gradi in meno.",
+    igiene_col: T >= 60 ? "60°C per l'igiene: il colore sbiadisce un po' più in fretta, ma per una settimana di raffreddore o di infezione in casa ne vale la pena." : "Si scende sotto i 60°C per proteggere fibra o colore: l'ossigeno attivo compensa una parte dei gradi in meno.",
     spugna_col: T >= 60 ? "60°C per l'igiene: i colori della spugna di solito lo reggono, ma controlla l'etichetta." : "40°C per proteggere i colori: aggiungi ossigeno attivo per avvicinarti all'igiene dei 60°C.",
     sport: "30°C: l'elastan perde elasticità col calore, e il sebo lo attaccano gli enzimi più che la temperatura.",
     delicati: "30°C: viscosa, pizzi ed elastici si deformano con il calore.",
@@ -641,8 +677,9 @@ function buildRecipe(items, keys, pantry, settings) {
   const synth = kg > 0 && synthW / kg > 0.4;
   let pk;
   switch (gov) {
-    case "bianchi": case "spugna_chiara": case "spugna_col": pk = T >= 60 ? "cotone" : (settings.eco ? "eco" : "cotone"); break;
-    case "chiari": pk = synth ? "misti" : (settings.eco && T >= 40 ? "eco" : "cotone"); break;
+    case "bianchi": case "spugna_chiara": case "spugna_col": pk = T >= 60 || R.hygStrong ? "cotone" : (settings.eco ? "eco" : "cotone"); break;
+    case "igiene_chiari": case "igiene_col": pk = "cotone"; break;
+    case "chiari": pk = synth ? "misti" : (settings.eco && T >= 40 && !R.hygStrong ? "eco" : "cotone"); break;
     case "colorati": pk = synth ? "misti" : "colorati"; break;
     case "scuri": pk = "scuri"; break;
     case "sport": pk = "sport"; break;
@@ -663,7 +700,8 @@ function buildRecipe(items, keys, pantry, settings) {
   const EXPRESS_KEYS = ["bianchi", "chiari", "colorati", "scuri"];
   R.expressWhyNot = null;
   if (settings.express !== false && soil === "poco") {
-    const why = !keys.every(k => EXPRESS_KEYS.includes(k)) ? "in questo carico ci sono capi sportivi, delicati, lana o spugna, che vogliono un programma loro"
+    const why = R.hygStrong ? "è una settimana di igiene potenziata, e l'igiene ha bisogno di tempo e temperatura"
+      : !keys.every(k => EXPRESS_KEYS.includes(k)) ? "in questo carico ci sono capi sportivi, delicati, lana o spugna, che vogliono un programma loro"
       : R.igiene ? "ci sono capi da igienizzare, come intimo, calzini o lenzuola, che vogliono più tempo e temperatura"
       : items.some(it => it.flags.macchia) ? "c'è una macchia: enzimi e ossigeno attivo hanno bisogno di tempo"
       : items.some(it => it.flags.nuovo) ? "c'è un capo nuovo, che può ancora stingere"
@@ -742,7 +780,7 @@ function buildRecipe(items, keys, pantry, settings) {
     if (det === "polvere" && noOBA && whitesWithPastels) why.push("La tua polvere non ha sbiancanti ottici, quindi non cambia la tinta dei pastelli. L'ossigeno attivo spegne il giallo dei bianchi, e i pastelli quasi sempre lo reggono: al primo lavaggio controlla comunque che non sbiadiscano.");
     if (pk === "express") why.push(det === "polvere" ? "Nell'Express il detersivo ha pochi minuti: sciogli la polvere in un bicchiere d'acqua tiepida, o meglio usa un liquido, che si scioglie subito e si risciacqua meglio." : "Nell'Express un liquido è la scelta giusta: si scioglie subito e in un ciclo corto si risciacqua bene.");
     if (det === "polvere" && T <= 30) why.push("A 30°C la polvere può non sciogliersi del tutto: sciogli la dose in un bicchiere d'acqua tiepida prima di versarla.");
-    if (det === "polvere" && ["chiari", "colorati", "spugna_col", "stinge"].includes(gov) && !(noOBA && whitesWithPastels))
+    if (det === "polvere" && ["chiari", "colorati", "spugna_col", "stinge", "igiene_chiari", "igiene_col"].includes(gov) && !(noOBA && whitesWithPastels))
       why.push(noOBA ? "La tua polvere non ha sbiancanti ottici, ma contiene ossigeno attivo: lavaggio dopo lavaggio può sbiadire i colori. Se puoi, per i colori usa un liquido." : "Attenzione: la polvere contiene sbiancanti ottici e ossigeno attivo, che possono alterare i colori. Se puoi, usa un liquido per colorati.");
     R.detergent = { id: det, amount, unit, where, why };
     if (where === "II") R.drawer.II.push({ id: det, amount, unit });
@@ -774,15 +812,15 @@ function buildRecipe(items, keys, pantry, settings) {
         else if (T < 40) add("percarbonato", "facoltativo", `${percDose} g`, "drum", "Sotto i 40°C, senza attivatore, l'acqua ossigenata si libera poco: meglio usarlo in un ammollo a 40–50°C.");
         else add("percarbonato", "si", `${percDose} g (${percDose <= 15 ? "1 cucchiaio" : percDose <= 20 ? "1 cucchiaio abbondante" : "2 cucchiai"})`, "drum", "Ossigeno attivo: spegne i pigmenti delle macchie e il giallo, e a 40–60°C contribuisce all'igiene. Nel cestello sotto i capi, o nella vaschetta II se usi la polvere.");
       } else if (!withPowder) R.missing.push("percarbonato");
-    } else if (["chiari", "colorati", "spugna_col", "pesante"].includes(gov) && (R.igiene || tannic) && T >= 40 && owned(pantry, "percarbonato")) {
-      add("percarbonato", "facoltativo", `${percDose} g`, "drum", R.igiene && T < 60 ? "Con capi da igienizzare a 40°C, l'ossigeno attivo compensa i gradi in meno. È sicuro sulla maggior parte dei colori solidi: prova prima su una cucitura." : "Aiuta sulle macchie colorate. È sicuro sulla maggior parte dei colori solidi: prova prima su una cucitura.");
+    } else if (["chiari", "colorati", "spugna_col", "pesante", "igiene_chiari", "igiene_col"].includes(gov) && (R.igiene || tannic) && T >= 40 && owned(pantry, "percarbonato")) {
+      add("percarbonato", R.hygStrong && T < 60 && gov !== "scuri" ? "si" : "facoltativo", `${percDose} g`, "drum", R.hygStrong && T < 60 ? "Igiene potenziata sotto i 60°C: l'ossigeno attivo fa la parte dei gradi che mancano, ossidando le membrane di batteri e funghi. È sicuro sulla maggior parte dei colori solidi: prova prima su una cucitura." : R.igiene && T < 60 ? "Con capi da igienizzare a 40°C, l'ossigeno attivo compensa i gradi in meno. È sicuro sulla maggior parte dei colori solidi: prova prima su una cucitura." : "Aiuta sulle macchie colorate. È sicuro sulla maggior parte dei colori solidi: prova prima su una cucitura.");
     }
   }
   if (gov === "sport" || (items.some(it => has(it, "sport")) && !noOx)) {
     if (owned(pantry, "bicarbonato")) add("bicarbonato", "si", "30 g (2 cucchiai)", "drum", "Base debole: neutralizza gli acidi grassi volatili del sudore che danno l'odore di palestra.");
   }
   const groups = new Set(items.map(colorGroup));
-  const needCatcher = ["colorati", "scuri", "stinge", "spugna_col"].includes(gov) || keys.length > 1 || items.some(it => it.flags.nuovo && colorGroup(it) !== "bianco") || items.some(it => colorOf(it).hot);
+  const needCatcher = ["colorati", "scuri", "stinge", "spugna_col", "igiene_col"].includes(gov) || keys.length > 1 || items.some(it => it.flags.nuovo && colorGroup(it) !== "bianco") || items.some(it => colorOf(it).hot);
   if (needCatcher && !["lana", "mano", "piumini", "bianchi", "spugna_chiara"].includes(gov)) {
     const n = (gov === "stinge" || groups.size > 1) ? 2 : 1;
     if (owned(pantry, "acchiappacolore")) add("acchiappacolore", gov === "stinge" || keys.length > 1 ? "si" : "facoltativo", `${n} ${n === 1 ? "foglio" : "fogli"}`, "drum", "Polimeri cationici che catturano il colorante libero prima che si depositi. Guarda il colore del foglio a fine ciclo: ti dice quanto colore c'era in acqua.");
@@ -887,8 +925,13 @@ function buildRecipe(items, keys, pantry, settings) {
   const cellulose = items.some(it => ["cotone", "lino", "misto", "denim"].includes(it.fiber));
   if (cellulose && !["lana", "mano", "piumini", "sport"].includes(gov) && !items.some(it => has(it, "spugna")))
     after.push("Per la morbidezza: sbatti forte ogni capo due o tre volte prima di stenderlo, e stropiccialo tra le mani quando è asciutto. Si staccano le fibre che si sono incollate asciugando ferme.");
-  if (["colorati", "scuri", "spugna_col", "chiari", "stinge"].includes(gov)) after.push("All'ombra e al rovescio: gli UV spezzano anche i cromofori dei tuoi colori.");
+  if (["colorati", "scuri", "spugna_col", "chiari", "stinge", "igiene_col", "igiene_chiari"].includes(gov)) after.push("All'ombra e al rovescio: gli UV spezzano anche i cromofori dei tuoi colori.");
   if (items.some(it => has(it, "spugna"))) after.push("Spugna: sbattila forte prima di stenderla e di nuovo quando è asciutta, oppure 10 minuti di asciugatrice: il movimento rompe i legami tra le fibre e i riccioli tornano morbidi.");
+  if (R.hygStrong) {
+    after.push("Igiene potenziata: stendi subito e fai asciugare tutto entro poche ore, in un punto caldo e ventilato o in asciugatrice. I microrganismi sopravvissuti si moltiplicano nel tessuto umido, non in quello asciutto.");
+    if (items.some(it => ["lenzuolo", "federa", "copripiumino", "pigiama"].includes(it.g) && ["cotone", "lino"].includes(it.fiber))) after.push("Una passata di ferro caldo su federe e lenzuola di cotone completa il lavoro del lavaggio: il vapore a oltre 100°C è il passaggio più igienizzante di tutti.");
+    after.push("Dopo aver caricato i capi di chi è stato male, lavati le mani; e ogni tanto fai un ciclo a vuoto a 90°C con un cucchiaio di percarbonato, per pulire anche la lavatrice.");
+  }
   if (gov === "sport") after.push("Subito all'aria, niente asciugatrice calda: l'elastan oltre i 60°C perde elasticità.");
   if (gov === "delicati" || gov === "delicati_chiari") after.push("Su gruccia o in piano, senza strizzare.");
   if (["lana", "mano"].includes(gov)) after.push("Arrotola il capo in un asciugamano per togliere l'acqua, poi in piano all'ombra, riportandolo alla sua forma.");
