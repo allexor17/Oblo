@@ -364,6 +364,7 @@ const FABRIC_SOLO = {
   pes: "Terra, grasso, peli e scarpe sporcherebbero gli altri capi: questo carico va da solo.",
   nol: "Questi capi non vanno in lavatrice."
 };
+const HOT_LIGHT = "Rosso, fucsia e arancio sono i colori che stingono di più, soprattutto sul cotone e sulla spugna, che ne contengono tanto. Il colorante libero non sparisce: si deposita sul capo più chiaro che trova, e su un pastello diventa un velo rosa che non va più via. Meglio con colorati medi o scuri; se li unisci ai chiari, 30°C, due acchiappacolore e bucato fuori dal cestello appena finisce.";
 const worse = (x, y) => LEVELS[y[0]] > LEVELS[x[0]] ? y : x;
 function fabricPair(fa, fb) {
   if (fa === fb) return fa === "lan" ? FABRIC_PAIRS["lan|lan"] : ["ok", ""];
@@ -423,6 +424,13 @@ function compatPair(a, b, map) {
   else if (b === "stinge") tone = bleedPair(tb, a, ta);
   else tone = tonePair(ta, tb);
   tone = worse(tone, magnetPair(a, b, ta, tb, map));
+  // rosso, fucsia e arancio con bianchi e pastelli: il colore che stinge di più sul fondo dove si vede di più
+  let dyeExtra = 0;
+  if (map && a !== "stinge" && b !== "stinge") for (const [x, to] of [[a, tb], [b, ta]]) {
+    if (TONE_RANK[to] <= 1 && (map[x] || []).some(it => colorOf(it).hot && colorGroup(it) !== "chiaro")) {
+      tone = worse(tone, ["forte", HOT_LIGHT]); dyeExtra = 1;
+    }
+  }
   if (a === "delicati_chiari" || b === "delicati_chiari") {
     const other = a === "delicati_chiari" ? b : a, to = a === "delicati_chiari" ? tb : ta;
     if (other === "stinge" || to === "D") tone = ["no", "Delicati chiari con capi scuri: la viscosa è cellulosa e prende il colorante come il cotone, ma non si può recuperare dopo, perché non regge né 60°C né sbiancanti. Il colore resterebbe per sempre."];
@@ -453,7 +461,7 @@ function compatPair(a, b, map) {
     }
     if (heat[1]) msgs.push({ level: heat[0], text: heat[1] });
   }
-  return { level: w[0], msgs };
+  return { level: w[0], msgs, extra: dyeExtra };
 }
 function compatLoad(keys, map) {
   let level = "ok", cost = 0; const msgs = [];
@@ -495,20 +503,24 @@ function planLoads(map, settings, mode) {
   const keys = BASKET_ORDER.filter(k => map[k] && map[k].length && k !== "nolav");
   const n = keys.length, N = 1 << n;
   const kg = keys.map(k => map[k].reduce((s, it) => s + itemW(it), 0) / 1000);
-  const P = keys.map((a, i) => keys.map((b, j) => j > i ? LEVELS[compatPair(a, b, map).level] : 0));
+  // P: livello per decidere cosa è ammesso; C: costo per scegliere tra piani con le stesse lavatrici
+  // (a parità di livello, una macchia di colore che non va più via pesa più dei pelucchi)
+  const CP = keys.map((a, i) => keys.map((b, j) => j > i ? compatPair(a, b, map) : null));
+  const P = CP.map(r => r.map(c => c ? LEVELS[c.level] : 0));
+  const C = CP.map(r => r.map(c => c ? LEVELS[c.level] * 2 + (c.extra || 0) : 0));
   const qty = keys.map(k => map[k].reduce((s, it) => s + (it.qty || 1), 0));
   const feas = new Uint8Array(N), loads = new Uint8Array(N), pen = new Uint16Array(N), hand = new Uint8Array(N);
   for (let m = 1; m < N; m++) {
     let ok = true, p = 0, w = 0, q = 0; const ks = [];
     for (let i = 0; i < n && ok; i++) if (m >> i & 1) {
       ks.push(keys[i]); w += kg[i]; q += qty[i];
-      for (let j = i + 1; j < n; j++) if (m >> j & 1) { if (P[i][j] > allow) { ok = false; break; } p += P[i][j]; }
+      for (let j = i + 1; j < n; j++) if (m >> j & 1) { if (P[i][j] > allow) { ok = false; break; } p += C[i][j]; }
     }
     if (!ok) continue;
     feas[m] = 1; pen[m] = p;
     // pochi capi di lana o seta, o uno-due capi nuovi che stingono: a mano nel lavandino, non serve una lavatrice
     if ((ks.every(k => k === "lana" || k === "mano") && q <= 3) || (ks.length === 1 && ks[0] === "stinge" && q <= 2) || (ks.length === 1 && ks[0] === "delicati_chiari" && q <= 2)) {
-      hand[m] = 1; loads[m] = 0; pen[m] = p + 1;
+      hand[m] = 1; loads[m] = 0; pen[m] = p + 2;
     } else loads[m] = Math.max(1, Math.ceil(w / groupCapKg(ks, settings) - 1e-9));
   }
   const best = new Array(N); best[0] = { l: 0, p: 0 };
